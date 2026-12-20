@@ -62,8 +62,8 @@ own glyph, at the same spacing as before.
 
 - **`CompleteTinyFontMod` (`IMod`)** — bootstrap. Holds the mod's
   `AssetBundle` handle (resolved in `EarlyInit`), and calls
-  `ThinTinyFontPatch.TryApply()` from `Init()` as a late-arrival fallback —
-  see below for why that call is needed at all.
+  `ThinTinyFontPatch.TryApply()` from `Init()` as a fallback that a client
+  never needs — see below.
 - **`ThinTinyFontPatch`** — `[HarmonyPatch(typeof(TextManager), "Init2")]`
   postfix; the whole feature lives in its idempotent `TryApply()`.
 
@@ -73,9 +73,13 @@ own glyph, at the same spacing as before.
 its sibling faces) in the first place, so a postfix on it is the earliest
 point at which `Manager.text.thinTiny` exists to be mutated. `TryApply()` is
 idempotent and bails silently if the font or the mod's `AssetBundle` isn't
-ready yet, which is also why `CompleteTinyFontMod.Init()` calls it again as a
-late-arrival path: if `Init2` already ran before this mod's own `Init()`, the
-postfix never fired, and the second call is what actually applies the swap.
+ready yet, which makes the second call from `CompleteTinyFontMod.Init()` safe.
+On a client that call has nothing left to do: every mod is loaded and patched
+before the game initialises its managers, so the postfix always fires first
+(parent handbook, `docs/ck/mod-anatomy.md`, *Ordering details that matter*).
+On a dedicated server it is the only one that runs, because the server never
+initialises `TextManager` — and it applies nothing either: the server log reads
+`loaded (font applied: False)`, which is expected there and not a defect.
 
 ### Charset / glyph-index / atlas-cell identity
 
